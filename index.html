@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>007 — Modalità & Drop on Kill</title>
+<style>
+  :root{
+    --bg1:#0f172a; --bg2:#111827; --panel:rgba(255,255,255,.06); --border:rgba(255,255,255,.15);
+    --txt:#fff; --mut:#cbd5e1; --ok:#22c55e; --warn:#f59e0b; --hit:#ef4444; --shield:#60a5fa;
+    --btn:#ffffff; --btnText:#0f172a; --accent:#93c5fd; --barbg:rgba(255,255,255,.15); --barfg:#60a5fa;
+  }
+  html[data-theme="crimson"]{ --bg1:#3b0a0a; --bg2:#7f1d1d; --panel:rgba(255,255,255,.07); --border:rgba(255,255,255,.2);
+    --mut:#fecaca; --ok:#fb7185; --warn:#fbbf24; --hit:#f87171; --shield:#f472b6; --btn:#fff1f2; --btnText:#3b0a0a; --accent:#fb7185; --barfg:#fb7185; }
+  html[data-theme="cyber"]{ --bg1:#0a0a0a; --bg2:#1f1f1f; --panel:rgba(255,255,255,.08); --border:rgba(255,255,255,.22);
+    --mut:#d4d4d4; --ok:#22d3ee; --warn:#a78bfa; --hit:#e879f9; --shield:#60a5fa; --btn:#e5e7eb; --btnText:#0a0a0a; --accent:#22d3ee; --barfg:#22d3ee; }
+  html[data-theme="neon"]{ --bg1:#000; --bg2:#001b1f; --panel:rgba(0,255,200,.06); --border:rgba(0,255,200,.35);
+    --mut:#9fffe0; --ok:#39ff14; --warn:#ffe100; --hit:#ff2975; --shield:#00ffd5; --btn:#d1fae5; --btnText:#052e2b; --accent:#00ffd5; --barfg:#00ffd5; }
+
+  html,body,#app{height:100%}
+  body{margin:0;color:var(--txt);background:linear-gradient(135deg,var(--bg1),var(--bg2));
+    font-family:system-ui,Segoe UI,Roboto,Arial;font-stretch:105%}
+  .wrap{max-width:860px;margin:0 auto;padding:18px}
+  h1{margin:0;font-size:28px;font-weight:900;transform:scaleX(1.03);transform-origin:left}
+  .muted{color:var(--mut)}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:14px;backdrop-filter:blur(4px)}
+  .row{display:flex;gap:12px;flex-wrap:wrap}
+  .grid{display:grid;gap:10px}
+  .grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .card{flex:1 1 380px;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:14px;transition:transform .15s}
+  .badge{display:inline-block;background:rgba(255,255,255,.12);border:1px solid var(--border);border-radius:999px;padding:6px 10px;font-size:12px;margin-left:6px;transform:scaleX(1.02)}
+  .btn{width:100%;padding:14px 16px;font-weight:800;border-radius:14px;border:1px solid transparent;background:var(--btn);color:var(--btnText);cursor:pointer;transition:transform .05s, box-shadow .15s;transform:scaleX(1.02)}
+  .btn:hover{box-shadow:0 6px 20px -8px var(--border)}
+  .btn:active{transform:scaleX(1.02) scale(.98)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-accent{background:var(--accent); color:#041419}
+  .pill{display:flex;gap:8px;align-items:center;background:rgba(255,255,255,.08);border:1px solid var(--border);border-radius:999px;padding:6px 10px;font-size:12px}
+  .switch{inline-size:42px; block-size:24px; border-radius:999px; background:#444; position:relative; cursor:pointer}
+  .switch i{position:absolute; inset-block-start:2px; inset-inline-start:2px; inline-size:20px; block-size:20px; background:#fff; border-radius:999px; transition:transform .2s}
+  .switch.on{background:#10b981}.switch.on i{transform:translateX(18px)}
+  .revealCard{background:#fff;color:#0f172a;border-radius:14px;padding:12px;font-weight:900;font-size:16px;transform-origin:top; animation:flipIn .35s both; transform:scaleX(1.03)}
+  .outcome{font-weight:700; transform:scaleX(1.02)}
+  .tip{font-size:12px;color:rgba(255,255,255,.55);text-align:center}
+  .inventory{display:flex; flex-wrap:wrap; gap:8px}
+  .chip{display:inline-flex; align-items:center; gap:8px; padding:8px 10px; border-radius:12px; border:1px solid var(--border); background:rgba(255,255,255,.08); font-size:12px; cursor:pointer}
+  .chip .name{font-weight:800}
+  .chip .info{opacity:.8}
+  .chip.active{outline:2px solid var(--accent); box-shadow:0 0 0 3px rgba(0,0,0,.15) inset}
+  .chip.disabled{opacity:.5; cursor:not-allowed}
+  .bar{height:10px; border-radius:999px; background:var(--barbg); overflow:hidden; border:1px solid var(--border)}
+  .bar > i{display:block; height:100%; width:0%; background:var(--barfg); transition:width .3s}
+  .modal{position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; padding:20px; z-index:50}
+  .modal.open{display:flex}
+  .theme-grid{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:12px; width:min(720px,100%)}
+  .theme-card{border-radius:16px; overflow:hidden; border:1px solid var(--border); background:var(--panel); cursor:pointer; transition:transform .12s, box-shadow .12s}
+  .theme-card:hover{transform:translateY(-2px); box-shadow:0 10px 24px -12px rgba(0,0,0,.35)}
+  .theme-thumb{height:84px; background:linear-gradient(135deg,var(--bg1),var(--bg2))}
+  .theme-meta{padding:10px; display:flex; align-items:center; justify-content:space-between; font-weight:700}
+  .close-x{position:absolute; top:16px; right:16px; background:var(--btn); color:var(--btnText); border:none; border-radius:10px; padding:6px 10px; font-weight:800; cursor:pointer}
+
+  /* Avversario: nascosto di default, poi fade+slide */
+  .av-btns{ opacity:0; pointer-events:none; transform:translateY(6px); transition:opacity .35s ease, transform .35s ease }
+  .av-btns.ready{ opacity:1; pointer-events:auto; transform:translateY(0) }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="wrap">
+    <header style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;gap:12px">
+      <div>
+        <h1>007</h1>
+        <div class="muted">Ricarica • Spara • Scudo — <span id="modeLabel">Seleziona una modalità</span></div>
+      </div>
+      <div class="pill">
+        <span>Suoni</span><div id="toggleSound" class="switch on"><i></i></div>
+        <span>Vibra</span><div id="toggleVibe" class="switch on"><i></i></div>
+        <button id="openTheme" class="btn btn-accent" style="padding:8px 12px; width:auto">Tema</button>
+      </div>
+    </header>
+
+    <!-- MENU -->
+    <div id="screen-menu" class="grid">
+      <div class="panel">
+        <div style="font-weight:800;margin-bottom:6px">Scegli modalità</div>
+        <div class="row">
+          <button class="btn" id="startStandard">Standard (3 punti, senza Cura/Letale x2)</button>
+          <button class="btn" id="startStrategic">Lunga Strategica (7 punti, include Cura & Letale x2)</button>
+          <button class="btn" id="startLight">Light (1 colpo = vittoria, nessun item)</button>
+        </div>
+      </div>
+
+      <div class="panel" id="vsPanel" style="display:none">
+        <div style="font-weight:800;margin-bottom:6px">Avversario</div>
+        <div id="vsButtons" class="row av-btns" aria-hidden="true">
+          <button class="btn" id="startCpu" disabled>1 vs CPU</button>
+          <button class="btn" id="startPvp" disabled>2 Giocatori (stesso dispositivo)</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-weight:800;margin-bottom:6px">Regole & Drop</div>
+        <ul class="muted" style="margin:0;padding-left:18px;line-height:1.6">
+          <li>Ricarica: +1 munizione (vulnerabile). Spara: −1 munizione, colpisce se l’avversario non è in Scudo. Scudo blocca un colpo.</li>
+          <li><b>Inventario</b>: clicca un oggetto per attivarlo nel round (max 1 attivo).</li>
+          <li><b>Drop</b>: la barra avanza ogni round. <b>Se c’è un’eliminazione</b>, si apre SUBITO la <b>scelta di 1 oggetto tra 2</b> (per entrambi) e la barra si azzera.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- SCHERMATA PARTITA -->
+    <div id="screen-game" style="display:none">
+      <!-- Barra progresso drop -->
+      <div id="progressPanel" class="panel">
+        <div class="row" style="align-items:center; justify-content:space-between; gap:12px">
+          <div class="muted">Progresso verso il prossimo drop (o uccisione): <b><span id="roundProg">0/5</span></b></div>
+          <div class="badge">Round giocati: <span id="roundCount">0</span></div>
+        </div>
+        <div class="bar" style="margin-top:8px"><i id="barFill" style="width:0%"></i></div>
+      </div>
+
+      <div class="spacer"></div>
+
+      <div class="row" style="margin-bottom:12px">
+        <div class="card" id="cardP1">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="font-weight:800">Giocatore 1</div>
+            <div>
+              <span class="badge"><b>Ammo:</b> <span id="p1Ammo">0</span></span>
+              <span class="badge"><b>Punti:</b> <span id="p1Score">0</span></span>
+            </div>
+          </div>
+          <div class="muted">Ultima mossa: <b id="p1Last">—</b></div>
+          <div class="spacer"></div>
+          <div id="p1InvBlock">
+            <div class="muted" style="margin-bottom:6px">Inventario (clicca per <b>attivare</b>): <span id="p1ActiveTag" class="badge" style="display:none"></span></div>
+            <div class="inventory" id="p1Inv"></div>
+          </div>
+        </div>
+
+        <div class="card" id="cardP2">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="font-weight:800" id="p2Title">CPU</div>
+            <div>
+              <span class="badge"><b>Ammo:</b> <span id="p2Ammo">0</span></span>
+              <span class="badge"><b>Punti:</b> <span id="p2Score">0</span></span>
+            </div>
+          </div>
+          <div class="muted">Ultima mossa: <b id="p2Last">—</b></div>
+          <div class="spacer"></div>
+          <div id="p2InvBlock">
+            <div class="muted" style="margin-bottom:6px">Inventario nemico (visibile): <span id="p2ActiveTag" class="badge" style="display:none"></span></div>
+            <div class="inventory" id="p2Inv"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SCELTA MOSSE -->
+      <div id="box-chooseP1" class="panel">
+        <div class="muted" style="margin-bottom:8px">Scegli la mossa — <b>Giocatore 1</b></div>
+        <div class="grid">
+          <button class="btn" id="p1Reload">Ricarica (+1)</button>
+          <button class="btn" id="p1Shoot">Spara (−1)</button>
+          <button class="btn" id="p1Shield">Scudo</button>
+        </div>
+      </div>
+
+      <div id="box-chooseP2" class="panel" style="display:none">
+        <div class="muted" style="margin-bottom:8px">Passa il dispositivo — <b id="p2NameLabel">CPU</b></div>
+        <div class="grid">
+          <button class="btn" id="p2Reload">Ricarica (+1)</button>
+          <button class="btn" id="p2Shoot">Spara (−1)</button>
+          <button class="btn" id="p2Shield">Scudo</button>
+        </div>
+      </div>
+
+      <!-- REVEAL -->
+      <div id="box-reveal" class="panel" style="display:none">
+        <div class="muted" style="margin-bottom:10px">Rivelazione mosse</div>
+        <div class="grid-2">
+          <div class="revealCard center" id="revealP1">—</div>
+          <div class="revealCard center" id="revealP2">—</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="center outcome" id="outcome">…</div>
+        <div class="spacer"></div>
+        <div class="tip">Se c’è un’eliminazione, si aprirà subito la scelta oggetti.</div>
+      </div>
+
+      <!-- LOOT PICK -->
+      <div id="box-loot" class="panel" style="display:none">
+        <div class="muted" id="lootTitle" style="margin-bottom:8px">Scegli un oggetto</div>
+        <div class="grid-2">
+          <button class="btn" id="lootA">—</button>
+          <button class="btn" id="lootB">—</button>
+        </div>
+      </div>
+
+      <!-- GAMEOVER -->
+      <div id="box-gameover" class="panel" style="display:none">
+        <div class="center" style="font-size:22px;font-weight:900;margin-bottom:6px" id="winnerText">—</div>
+        <div class="muted center" style="margin-bottom:12px" id="finalScore">—</div>
+        <div class="grid">
+          <button class="btn" id="btnReplay">Rigioca</button>
+          <button class="btn" id="btnMenu">Torna al menu</button>
+        </div>
+      </div>
+
+      <div class="spacer"></div>
+      <div class="center muted" style="font-size:12px">Attiva 1 item a round. In Light non ci sono item (1 colpo = vittoria).</div>
+      <div class="spacer"></div>
+      <div class="row">
+        <button class="btn" id="btnToMenu">Menu</button>
+        <button class="btn" id="btnNext" title="Prossimo round">Prossimo round</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Tema -->
+<div id="themeModal" class="modal" aria-hidden="true">
+  <button class="close-x" id="closeTheme">Chiudi</button>
+  <div class="theme-grid">
+    <div class="theme-card" data-theme="slate"><div class="theme-thumb" style="background:linear-gradient(135deg,#0f172a,#111827)"></div><div class="theme-meta"><span>Slate</span><small>Default</small></div></div>
+    <div class="theme-card" data-theme="crimson"><div class="theme-thumb" style="background:linear-gradient(135deg,#3b0a0a,#7f1d1d)"></div><div class="theme-meta"><span>Crimson</span><small>Intenso</small></div></div>
+    <div class="theme-card" data-theme="cyber"><div class="theme-thumb" style="background:linear-gradient(135deg,#0a0a0a,#1f1f1f)"></div><div class="theme-meta"><span>Cyber</span><small>Futuristico</small></div></div>
+    <div class="theme-card" data-theme="neon"><div class="theme-thumb" style="background:linear-gradient(135deg,#000,#001b1f)"></div><div class="theme-meta"><span>Neon</span><small>Glow</small></div></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  /* ===== Config/Modes ===== */
+  const DROP_INTERVAL = 5;
+  const MODES = {
+    standard: { label:'Standard (3 pt)', target:3, allowHeal:false, allowDoubleKill:false, items:true },
+    strategic:{ label:'Lunga Strategica (7 pt)', target:7, allowHeal:true, allowDoubleKill:true, items:true },
+    light:    { label:'Light (1 colpo)', target:1, allowHeal:false, allowDoubleKill:false, items:false }
+  };
+  let MODE = MODES.standard;
+
+  /* ===== Theme ===== */
+  const THEME_KEY='theme007';
+  const themeModal=document.getElementById('themeModal');
+  document.getElementById('openTheme').onclick=()=>themeModal.classList.add('open');
+  document.getElementById('closeTheme').onclick=()=>themeModal.classList.remove('open');
+  themeModal.addEventListener('click',e=>{ if(e.target===themeModal) themeModal.classList.remove('open'); });
+  function applyTheme(t){ if(!t||t==='slate') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme',t); localStorage.setItem(THEME_KEY,t||'slate'); }
+  const savedTheme=localStorage.getItem(THEME_KEY)||'slate'; applyTheme(savedTheme);
+  [...document.querySelectorAll('.theme-card')].forEach(card=>card.addEventListener('click',()=>{ applyTheme(card.getAttribute('data-theme')); themeModal.classList.remove('open'); }));
+
+  /* ===== SFX ===== */
+  let SOUND_ON=true, VIBE_ON=true, actx=null;
+  function ensureAC(){ if(!SOUND_ON) return null; if(!actx) actx=new (window.AudioContext||window.webkitAudioContext)(); return actx; }
+  function tone(f=600,d=.08,t='square',v=.07){ const ac=ensureAC(); if(!ac) return; const o=ac.createOscillator(), g=ac.createGain(); o.type=t; o.frequency.setValueAtTime(f,ac.currentTime); g.gain.setValueAtTime(v,ac.currentTime); o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime+d); }
+  const SFX={ reload(){tone(350,.09,'square')}, shoot(){tone(850,.07);tone(420,.06)}, shield(){tone(500,.05,'sine');tone(300,.05,'sine')}, hit(){tone(160,.12,'sawtooth',.09)}, error(){tone(120,.08)}, loot(){tone(760,.08,'triangle'); tone(980,.1,'triangle')} };
+  function vibe(ms){ if(VIBE_ON && navigator.vibrate) navigator.vibrate(ms); }
+  const toggleSound=document.getElementById('toggleSound'), toggleVibe=document.getElementById('toggleVibe');
+  toggleSound.onclick=()=>{SOUND_ON=!SOUND_ON;toggleSound.classList.toggle('on',SOUND_ON); if(SOUND_ON) tone(600,.05)};
+  toggleVibe.onclick =()=>{VIBE_ON=!VIBE_ON;toggleVibe.classList.toggle('on',VIBE_ON); if(VIBE_ON) vibe(25)};
+
+  /* ===== Items ===== */
+  const BASE = [
+    {id:'double_reload', name:'Doppia Carica', desc:'+2 munizioni quando Ricarichi (solo questo round).', w:4},
+    {id:'piercing',      name:'Perforante',    desc:'SPARA ignora SCUDO (costa 2 munizioni).', w:2},
+    {id:'jammer',        name:'Jammer',        desc:'Se il nemico Ricarica, annulla il guadagno.', w:3},
+    {id:'ricochet',      name:'Ricochet',      desc:'Se pari con SCUDO, il nemico perde 1 munizione extra.', w:3},
+    {id:'silencer',      name:'Silenziatore',  desc:'Se il tuo colpo viene parato, il nemico non può usare SCUDO nel prossimo round.', w:2},
+  ];
+  const HEAL   = {id:'heal',   name:'Cura',      desc:'Rimuovi −1 punto all’avversario (immediato).', w:1};
+  const KILLX2 = {id:'killx2', name:'Letale ×2', desc:'Se colpisci questo round, prendi +2 punti.', w:2};
+  function currentPool(){
+    if(!MODE.items) return [];
+    let pool=[...BASE];
+    if (MODE.allowHeal) pool.push(HEAL);
+    if (MODE.allowDoubleKill) pool.push(KILLX2);
+    return pool;
+  }
+  function buildDeck(list){ const deck=[]; list.forEach(it=>{ for(let i=0;i<it.w;i++) deck.push({...it}); }); return shuffle(deck); }
+  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+  let itemsDeck = buildDeck(currentPool());
+  function refillDeck(){ itemsDeck = shuffle(buildDeck(currentPool())); }
+  function drawOne(){ if(!itemsDeck.length) refillDeck(); return itemsDeck.shift(); }
+  function drawPairDistinct(){
+    if (!MODE.items) return [null,null];
+    let a = drawOne(), b = drawOne(), guard=0;
+    while (a && b && a.id===b.id && guard<10){ b = drawOne(); guard++; }
+    if (a && b && a.id===b.id){ const alt = currentPool().find(x=>x.id!==a.id); b = alt ? {...alt} : b; }
+    return [a,b];
+  }
+
+  /* ===== DOM refs ===== */
+  const screenMenu=gid('screen-menu'), screenGame=gid('screen-game'), modeLabel=gid('modeLabel');
+  const vsPanel=document.getElementById('vsPanel');
+  const vsButtons=document.getElementById('vsButtons');
+  const startCpuBtn=document.getElementById('startCpu');
+  const startPvpBtn=document.getElementById('startPvp');
+
+  const progressPanel=gid('progressPanel'), barFill=gid('barFill'), roundProg=gid('roundProg'), roundCountEl=gid('roundCount');
+  const p1AmmoEl=gid('p1Ammo'), p2AmmoEl=gid('p2Ammo'), p1ScoreEl=gid('p1Score'), p2ScoreEl=gid('p2Score');
+  const p1LastEl=gid('p1Last'), p2LastEl=gid('p2Last'), p2TitleEl=gid('p2Title'), p2NameLabel=gid('p2NameLabel');
+  const p1InvEl=gid('p1Inv'), p2InvEl=gid('p2Inv'), p1ActiveTag=gid('p1ActiveTag'), p2ActiveTag=gid('p2ActiveTag');
+  const boxP1=gid('box-chooseP1'), boxP2=gid('box-chooseP2'), boxReveal=gid('box-reveal'), boxGameover=gid('box-gameover');
+  const revealP1=gid('revealP1'), revealP2=gid('revealP2'), outcomeEl=gid('outcome'), winnerTextEl=gid('winnerText'), finalScoreEl=gid('finalScore');
+  const lootBox=gid('box-loot'), lootTitle=gid('lootTitle'), lootA=gid('lootA'), lootB=gid('lootB');
+  const p1InvBlock=gid('p1InvBlock'), p2InvBlock=gid('p2InvBlock');
+
+  /* ===== Avversario: nascosto finché non scegli modalità ===== */
+  function enableVsButtons(){
+    // mostra il pannello e abilita i bottoni con animazione
+    vsPanel.style.display='block';
+    vsButtons.setAttribute('aria-hidden','false');
+    startCpuBtn.disabled=false;
+    startPvpBtn.disabled=false;
+    // forziamo reflow per attivare la transizione
+    void vsButtons.offsetWidth;
+    vsButtons.classList.add('ready');
+  }
+
+  // modalità → attiva panel avversario
+  document.getElementById('startStandard').onclick=()=>{ MODE=MODES.standard; modeLabel.textContent=MODE.label; itemsDeck = buildDeck(currentPool()); enableVsButtons(); };
+  document.getElementById('startStrategic').onclick=()=>{ MODE=MODES.strategic; modeLabel.textContent=MODE.label; itemsDeck = buildDeck(currentPool()); enableVsButtons(); };
+  document.getElementById('startLight').onclick   =()=>{ MODE=MODES.light;     modeLabel.textContent=MODE.label; itemsDeck = buildDeck(currentPool()); enableVsButtons(); };
+
+  // avversario
+  startCpuBtn.onclick = ()=>start('CPU');
+  startPvpBtn.onclick = ()=>start('PVP');
+
+  /* ===== Stato ===== */
+  let modeVs=null, phase='menu';
+  let TARGET=MODES.standard.target;
+  let p1Ammo=0, p2Ammo=0, p1Score=0, p2Score=0;
+  let p1Act=null, p2Act=null;
+  let p1NoShieldNext=false, p2NoShieldNext=false;
+  let roundsPlayed=0, toNextDrop=0, autoToNextTimer=null;
+
+  let p1Inv=[], p2Inv=[];
+  let p1Active=null, p2Active=null;
+
+  let lootQueue=[], currentLoot=null;
+
+  /* ===== Start / Reset ===== */
+  function start(vs){
+    modeVs=vs;
+    TARGET = MODE.target;
+    p2TitleEl.textContent = (modeVs==='CPU'?'CPU':'Giocatore 2');
+    p2NameLabel.textContent = (modeVs==='CPU'?'CPU':'Giocatore 2');
+    fullClear();
+    phase='chooseP1';
+    screenMenu.style.display='none'; screenGame.style.display='block';
+    render();
+  }
+  function fullClear(){
+    p1Ammo=0; p2Ammo=0; p1Score=0; p2Score=0;
+    p1Act=p2Act=null; p1NoShieldNext=p2NoShieldNext=false;
+    p1Inv=[]; p2Inv=[]; p1Active=null; p2Active=null;
+    roundsPlayed=0; toNextDrop=0; lootQueue=[]; currentLoot=null;
+    itemsDeck = buildDeck(currentPool());
+  }
+  function fullReset(){ modeVs=null; phase='menu'; clearTimer(); render(); }
+  function replay(){ fullClear(); phase='chooseP1'; clearTimer(); render(); }
+
+  /* ===== Inventario UI ===== */
+  function renderInventory(){
+    p1InvBlock.style.display = MODE.items ? 'block' : 'none';
+    p2InvBlock.style.display = MODE.items ? 'block' : 'none';
+
+    p1InvEl.innerHTML=''; p2InvEl.innerHTML='';
+    p1Inv.forEach((it,idx)=>{
+      const chip = makeChip(it,'P1',idx, p1Active && p1Active.idx===idx);
+      p1InvEl.appendChild(chip);
+    });
+    p2Inv.forEach((it,idx)=>{
+      const chip = makeChip(it,'P2',idx, p2Active && p2Active.idx===idx, true);
+      p2InvEl.appendChild(chip);
+    });
+    p1ActiveTag.style.display = p1Active ? 'inline-block' : 'none';
+    p1ActiveTag.textContent   = p1Active ? `Attivo: ${p1Active.item.name}` : '';
+    p2ActiveTag.style.display = p2Active ? 'inline-block' : 'none';
+    p2ActiveTag.textContent   = p2Active ? `Attivo: ${p2Active.item.name}` : '';
+  }
+  function makeChip(item, who, idx, isActive, enemy=false){
+    const el=document.createElement('button');
+    el.className='chip'+(isActive?' active':'')+(enemy?' disabled':'');
+    el.type='button';
+    el.innerHTML=`<span class="name">${item.name}</span><span class="info">${item.id}</span>`;
+    if (enemy || !MODE.items){ return el; }
+    el.onclick=()=>{
+      if (who==='P1'){
+        if (p1Active && p1Active.idx===idx){ p1Active=null; renderInventory(); return; }
+        p1Active={ item, idx };
+        renderInventory();
+      }
+    };
+    return el;
+  }
+
+  /* ===== Progress bar ===== */
+  function renderProgress(){
+    progressPanel.style.display = MODE.items ? 'block' : 'none';
+    roundCountEl.textContent = String(roundsPlayed);
+    roundProg.textContent = `${toNextDrop}/${DROP_INTERVAL}`;
+    barFill.style.width = `${(toNextDrop/DROP_INTERVAL)*100}%`;
+  }
+
+  /* ===== Loot ===== */
+  function queueLootForBoth(reasonText){
+    if (!MODE.items) return;
+    lootQueue.length=0;
+    let [a1,b1]=drawPairDistinct();
+    let [a2,b2]=drawPairDistinct();
+    lootQueue.push({who:'P1', offers:[a1,b1], title:`Scegli un oggetto — Giocatore 1 (${reasonText})`});
+    if (modeVs==='PVP') lootQueue.push({who:'P2', offers:[a2,b2], title:`Scegli un oggetto — Giocatore 2 (${reasonText})`});
+    else                lootQueue.push({who:'CPU', offers:[a2,b2], title:`CPU sta scegliendo (${reasonText})`});
+    openNextLoot();
+  }
+  function openNextLoot(){
+    if (!lootQueue.length){ lootBox.style.display='none'; currentLoot=null; return; }
+    currentLoot = lootQueue.shift();
+    lootTitle.textContent = currentLoot.title;
+    lootA.textContent = currentLoot.offers[0] ? `${currentLoot.offers[0].name} — ${currentLoot.offers[0].desc}` : '—';
+    lootB.textContent = currentLoot.offers[1] ? `${currentLoot.offers[1].name} — ${currentLoot.offers[1].desc}` : '—';
+    lootBox.style.display='block';
+    lootA.onclick = ()=>selectLoot(0);
+    lootB.onclick = ()=>selectLoot(1);
+    if (currentLoot.who==='CPU'){
+      setTimeout(()=>{
+        const idx = cpuPickItem(currentLoot.offers);
+        giveItem('P2', currentLoot.offers[idx]);
+        SFX.loot(); openNextLootOrResume();
+      }, 450);
+    }
+  }
+  function selectLoot(idx){
+    const offer = currentLoot.offers[idx];
+    if (!offer) return;
+    giveItem(currentLoot.who==='P1'?'P1':'P2', offer);
+    SFX.loot();
+    openNextLootOrResume();
+  }
+  function openNextLootOrResume(){
+    openNextLoot();
+    if (!currentLoot){
+      lootBox.style.display='none';
+      renderInventory();
+      phase='chooseP1';
+      renderPanels();
+    }
+  }
+  function giveItem(who, item){
+    if (!item) return;
+    if (who==='P1') p1Inv.push(item); else p2Inv.push(item);
+  }
+
+  /* ===== CPU Heuristics ===== */
+  function cpuPickItem(offers){
+    const losing = p2Score < p1Score;
+    let idx = -1;
+    if (MODE.allowHeal){
+      idx = offers.findIndex(x=>x && x.id==='heal');
+      if (idx>=0 && losing) return idx;
+    }
+    if (MODE.allowDoubleKill && p2Score===TARGET-2){
+      idx = offers.findIndex(x=>x && x.id==='killx2');
+      if (idx>=0) return idx;
+    }
+    if (p2Ammo>=2){
+      idx = offers.findIndex(x=>x && x.id==='piercing');
+      if (idx>=0) return idx;
+    }
+    if (p2Ammo<=0){
+      idx = offers.findIndex(x=>x && x.id==='double_reload');
+      if (idx>=0) return idx;
+    }
+    idx = offers.findIndex(x=>x && x.id==='ricochet'); if (idx>=0) return idx;
+    idx = offers.findIndex(x=>x && x.id==='silencer'); if (idx>=0) return idx;
+    idx = offers.findIndex(x=>x); return idx>=0?idx:0;
+  }
+  function pickCpuAction(ammo, oppAmmo){
+    if (!MODE.items) { if (ammo<=0) return 'RICARICA'; return Math.random()<0.6 ? 'SPARA' : (Math.random()<0.5?'SCUDO':'RICARICA'); }
+    if (ammo<=0){
+      const shootRisk = oppAmmo>0 ? 0.6 : 0.2;
+      return Math.random()<shootRisk ? 'SCUDO' : 'RICARICA';
+    }
+    if (p2Active?.item && p2Active.item.id==='piercing') return Math.random()<0.7 ? 'SPARA' : (Math.random()<0.5?'SCUDO':'RICARICA');
+    const r=Math.random();
+    if (r<0.5) return 'SPARA';
+    if (r<0.8) return 'SCUDO';
+    return 'RICARICA';
+  }
+  function cpuMaybeActivate(){
+    if (modeVs!=='CPU' || p2Active || !MODE.items) return;
+    const has=(id)=>p2Inv.findIndex(x=>x.id===id);
+    if (MODE.allowHeal && p2Score+1<=p1Score){ const i=has('heal'); if (i>=0){ p2Active={item:p2Inv[i], idx:i}; renderInventory(); return; } }
+    if (MODE.allowDoubleKill && p2Score===TARGET-2){ const k=has('killx2'); if (k>=0){ p2Active={item:p2Inv[k], idx:k}; renderInventory(); return; } }
+    if (p2Ammo>=2){ const p=has('piercing'); if (p>=0){ p2Active={item:p2Inv[p], idx:p}; renderInventory(); return; } }
+    if (p2Ammo<=0){ const d=has('double_reload'); if (d>=0){ p2Active={item:p2Inv[d], idx:d}; renderInventory(); return; } }
+    const r=has('ricochet'); if (r>=0 && Math.random()<0.35){ p2Active={item:p2Inv[r], idx:r}; renderInventory(); return; }
+    const s=has('silencer'); if (s>=0 && Math.random()<0.35){ p2Active={item:p2Inv[s], idx:s}; renderInventory(); return; }
+    const j=has('jammer');   if (j>=0 && Math.random()<0.3){  p2Active={item:p2Inv[j], idx:j}; renderInventory(); return; }
+  }
+
+  /* ===== Scelte mosse ===== */
+  function on(id,ev,fn){ document.getElementById(id).addEventListener(ev,fn); }
+  on('p1Reload','click',()=>choose('P1','RICARICA'));
+  on('p1Shoot','click', ()=>choose('P1','SPARA'));
+  on('p1Shield','click',()=>choose('P1','SCUDO'));
+  on('p2Reload','click',()=>choose('P2','RICARICA'));
+  on('p2Shoot','click', ()=>choose('P2','SPARA'));
+  on('p2Shield','click',()=>choose('P2','SCUDO'));
+  on('btnReplay','click',replay);
+  on('btnMenu','click',fullReset);
+  on('btnToMenu','click',fullReset);
+  on('btnNext','click',nextRound);
+
+  function choose(who, action){
+    if (action==='RICARICA') SFX.reload();
+    if (action==='SPARA'){
+      const ammo = (who==='P1'?p1Ammo:p2Ammo);
+      if (ammo<=0){ SFX.error(); return; }
+      SFX.shoot();
+    }
+    if (action==='SCUDO'){
+      if (who==='P1' && p1NoShieldNext){ SFX.error(); return; }
+      if (who==='P2' && p2NoShieldNext){ SFX.error(); return; }
+      SFX.shield();
+    }
+
+    if (who==='P1'){
+      p1Act=action; p1LastEl.textContent=action;
+      if (modeVs==='PVP'){ phase='chooseP2'; renderPanels(); }
+      else { cpuMaybeActivate(); p2Act = pickCpuAction(p2Ammo, p1Ammo); p2LastEl.textContent=p2Act; phase='reveal'; setTimeout(resolveRoundAndShow, 180); renderPanels(); }
+    } else {
+      p2Act=action; p2LastEl.textContent=action; phase='reveal'; setTimeout(resolveRoundAndShow, 180); renderPanels();
+    }
+  }
+
+  /* ===== Risoluzione round ===== */
+  function resolveRoundAndShow(){
+    revealP1.textContent = p1Act || '—';
+    revealP2.textContent = p2Act || '—';
+
+    const p1Piercing = MODE.items && (p1Active?.item && p1Active.item.id==='piercing' && p1Act==='SPARA' && p1Ammo>=2);
+    const p2Piercing = MODE.items && (p2Active?.item && p2Active.item.id==='piercing' && p2Act==='SPARA' && p2Ammo>=2);
+    const p1ShieldEff = (p1Act==='SCUDO') && !p2Piercing;
+    const p2ShieldEff = (p2Act==='SCUDO') && !p1Piercing;
+    const p1Shoots = (p1Act==='SPARA' && p1Ammo>0);
+    const p2Shoots = (p2Act==='SPARA' && p2Ammo>0);
+
+    // HEAL immediato
+    if (MODE.items){
+      if (p1Active?.item && p1Active.item.id==='heal' && p2Score>0){ p2Score--; }
+      if (p2Active?.item && p2Active.item.id==='heal' && p1Score>0){ p1Score--; }
+    }
+
+    let p1Hit = p2Shoots && !p1ShieldEff;
+    let p2Hit = p1Shoots && !p2ShieldEff;
+
+    let outcome='Nessun colpo a segno.';
+    if (p1Hit && p2Hit){ outcome='Doppio KO!'; }
+    else if (p1Hit){ outcome='P2 colpisce P1'; }
+    else if (p2Hit){ outcome='P1 colpisce P2'; }
+    else if (p1ShieldEff && p2ShieldEff){ outcome='Doppio scudo.'; }
+    else if (p1ShieldEff && p2Shoots){ outcome='P1 para il colpo.'; }
+    else if (p2ShieldEff && p1Shoots){ outcome='P2 para il colpo.'; }
+    outcomeEl.textContent = outcome;
+
+    if (p1Hit) { SFX.hit(); vibe(80); }
+    if (p2Hit) { SFX.hit(); vibe(80); }
+
+    // ricariche e costi
+    let p1ReloadGain = (p1Act==='RICARICA') ? (MODE.items && p1Active?.item && p1Active.item.id==='double_reload'?2:1) : 0;
+    let p2ReloadGain = (p2Act==='RICARICA') ? (MODE.items && p2Active?.item && p2Active.item.id==='double_reload'?2:1) : 0;
+    if (MODE.items){
+      if (p1Act==='RICARICA' && p2Active?.item && p2Active.item.id==='jammer') p1ReloadGain = 0;
+      if (p2Act==='RICARICA' && p1Active?.item && p1Active.item.id==='jammer') p2ReloadGain = 0;
+    }
+    let p1ShotCost = (p1Act==='SPARA' && p1Ammo>0) ? ((MODE.items && p1Piercing)?2:1) : 0; if (p1ShotCost>p1Ammo) p1ShotCost=1;
+    let p2ShotCost = (p2Act==='SPARA' && p2Ammo>0) ? ((MODE.items && p2Piercing)?2:1) : 0; if (p2ShotCost>p2Ammo) p2ShotCost=1;
+
+    let p1RicochetLoss = 0, p2RicochetLoss = 0;
+    if (MODE.items){
+      if (p1Active?.item && p1Active.item.id==='ricochet' && p1ShieldEff && p2Shoots) p2RicochetLoss = 1;
+      if (p2Active?.item && p2Active.item.id==='ricochet' && p2ShieldEff && p1Shoots) p1RicochetLoss = 1;
+    }
+    if (MODE.items){
+      if (p1Active?.item && p1Active.item.id==='silencer' && p1Shoots && p2ShieldEff && !p2Hit) p2NoShieldNext = true;
+      if (p2Active?.item && p2Active.item.id==='silencer' && p2Shoots && p1ShieldEff && !p1Hit) p1NoShieldNext = true;
+    }
+
+    const p1Dbl = MODE.items && (p1Active?.item && p1Active.item.id==='killx2');
+    const p2Dbl = MODE.items && (p2Active?.item && p2Active.item.id==='killx2');
+
+    if (p1Hit && p2Hit){
+      p1Score += p1Dbl ? 2 : 1;
+      p2Score += p2Dbl ? 2 : 1;
+      p1Ammo=0; p2Ammo=0;
+    } else if (p1Hit){
+      p2Score += p2Dbl ? 2 : 1; // P2 colpisce P1
+      p1Ammo=0; p2Ammo=0;
+    } else if (p2Hit){
+      p1Score += p1Dbl ? 2 : 1; // P1 colpisce P2
+      p1Ammo=0; p2Ammo=0;
+    } else {
+      p1Ammo = Math.max(0, p1Ammo + p1ReloadGain - p1ShotCost - p1RicochetLoss);
+      p2Ammo = Math.max(0, p2Ammo + p2ReloadGain - p2ShotCost - p2RicochetLoss);
+    }
+
+    if (p1Active){ p1Inv.splice(p1Active.idx,1); p1Active=null; }
+    if (p2Active){ p2Inv.splice(p2Active.idx,1); p2Active=null; }
+    renderInventory();
+
+    roundsPlayed += 1;
+    toNextDrop = Math.min(DROP_INTERVAL, toNextDrop + 1);
+
+    const elimination = (p1Hit || p2Hit);
+    if (MODE.items && (elimination || toNextDrop>=DROP_INTERVAL)){
+      toNextDrop = 0;
+      renderProgress();
+      clearTimer();
+      queueLootForBoth(elimination ? 'Eliminazione' : 'Barra piena');
+      phase='loot';
+      renderPanels();
+      return;
+    }
+
+    renderProgress();
+
+    if (p1Score>=TARGET || p2Score>=TARGET){
+      phase='gameover';
+      winnerTextEl.textContent =
+        (p1Score>=TARGET && p2Score>=TARGET) ? 'Pareggio epico' :
+        (p1Score>=TARGET ? (modeVs==='CPU'?'Hai vinto!':'Giocatore 1 vince!') :
+                           (modeVs==='CPU'?'CPU vince':'Giocatore 2 vince!'));
+      finalScoreEl.textContent = `Finale — P1 ${p1Score} : ${p2Score} ${modeVs==='CPU'?'CPU':'P2'}`;
+      render(); return;
+    }
+
+    clearTimer();
+    autoToNextTimer = setTimeout(()=>{ nextRound(); }, 2200);
+    render();
+  }
+
+  /* ===== Next round ===== */
+  function nextRound(){
+    if (phase==='reveal'){
+      p1Act=p2Act=null;
+      revealP1.textContent='—'; revealP2.textContent='—';
+      outcomeEl.textContent='…';
+      phase='chooseP1';
+      clearTimer();
+      render();
+    } else if (phase==='gameover') {
+      replay();
+    }
+  }
+
+  /* ===== Render ===== */
+  function render(){
+    screenMenu.style.display = (phase==='menu') ? 'grid' : 'none';
+    screenGame.style.display = (phase==='menu') ? 'none' : 'block';
+    progressPanel.style.display = MODE.items ? 'block' : 'none';
+
+    p1AmmoEl.textContent=p1Ammo; p2AmmoEl.textContent=p2Ammo;
+    p1ScoreEl.textContent=p1Score; p2ScoreEl.textContent=p2Score;
+
+    gid('p1Shoot').disabled = p1Ammo<=0 || phase!=='chooseP1';
+    gid('p2Shoot').disabled = p2Ammo<=0 || phase!=='chooseP2';
+    gid('p1Shield').disabled= p1NoShieldNext && phase==='chooseP1';
+    gid('p2Shield').disabled= p2NoShieldNext && phase==='chooseP2';
+
+    renderPanels();
+    renderInventory();
+    renderProgress();
+  }
+  function renderPanels(){
+    boxP1.style.display    = (phase==='chooseP1') ? 'block' : 'none';
+    boxP2.style.display    = (phase==='chooseP2') ? 'block' : 'none';
+    boxReveal.style.display= (phase==='reveal')   ? 'block' : 'none';
+    boxGameover.style.display=(phase==='gameover')? 'block' : 'none';
+    lootBox.style.display  = (phase==='loot')     ? 'block' : 'none';
+  }
+
+  /* ===== Utils ===== */
+  function gid(id){ return document.getElementById(id); }
+  function clearTimer(){ if(autoToNextTimer){ clearTimeout(autoToNextTimer); autoToNextTimer=null; } }
+})();
+</script>
+</body>
+</html>
+
